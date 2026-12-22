@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DevDeploy Notes</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; min-height: 100vh; padding: 2rem; display: flex; justify-content: center; }
+    .container { width: 100%; max-width: 600px; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid #334155; }
+    h1 { font-size: 1.5rem; font-weight: 600; }
+    .badge { font-size: 0.75rem; padding: 0.25rem 0.65rem; border-radius: 999px; font-weight: 600; background: #334155; color: #94a3b8; }
+    .badge.ok { background: #064e3b; color: #34d399; }
+    .badge.err { background: #7f1d1d; color: #f87171; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+    h2 { font-size: 1rem; color: #cbd5e1; }
+    button { background: #3b82f6; color: #fff; border: none; padding: 0.4rem 0.85rem; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 500; }
+    button:hover { background: #2563eb; }
+    ul { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
+    li { background: #0f172a; border: 1px solid #334155; padding: 0.75rem 1rem; border-radius: 6px; font-size: 0.95rem; color: #e2e8f0; }
+    .empty { color: #64748b; font-style: italic; font-size: 0.9rem; }
+    .routes { font-size: 0.8rem; color: #64748b; margin-top: 1rem; text-align: center; }
+    code { color: #93c5fd; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>DevDeploy Notes</h1>
+      <span id="health-badge" class="badge">Checking...</span>
+    </header>
+
+    <div class="card">
+      <div class="card-header">
+        <h2>In-Memory Notes</h2>
+        <button id="refresh-btn">Refresh</button>
+      </div>
+      <ul id="notes-list">
+        <li class="empty">Loading notes...</li>
+      </ul>
+    </div>
+
+    <p class="routes">
+      API routes: <code>GET /health</code> · <code>GET /notes</code>
+    </p>
+  </div>
+
+  <script>
+    const healthBadge = document.getElementById('health-badge');
+    const notesList = document.getElementById('notes-list');
+    const refreshBtn = document.getElementById('refresh-btn');
+
+    async function checkHealth() {
+      try {
+        const res = await fetch('/health');
+        const data = await res.json();
+        if (res.ok && data.status === 'ok') {
+          healthBadge.textContent = 'API: OK';
+          healthBadge.className = 'badge ok';
+        } else {
+          throw new Error('Unhealthy');
+        }
+      } catch {
+        healthBadge.textContent = 'API: Offline';
+        healthBadge.className = 'badge err';
+      }
+    }
+
+    async function loadNotes() {
+      notesList.innerHTML = '<li class="empty">Loading notes...</li>';
+      try {
+        const res = await fetch('/notes');
+        const data = await res.json();
+        // Handles either an array directly or { notes: [...] }
+        const notes = Array.isArray(data) ? data : (data.notes || []);
+
+        if (notes.length === 0) {
+          notesList.innerHTML = '<li class="empty">No notes found.</li>';
+          return;
+        }
+
+        notesList.innerHTML = '';
+        notes.forEach((note) => {
+          const li = document.createElement('li');
+          // Handles strings or objects like { title, text, content }
+          li.textContent = typeof note === 'string'
+            ? note
+            : (note.text || note.content || note.title || JSON.stringify(note));
+          notesList.appendChild(li);
+        });
+      } catch {
+        notesList.innerHTML = '<li class="empty">Could not load notes from /notes.</li>';
+      }
+    }
+
+    function refreshAll() {
+      checkHealth();
+      loadNotes();
+    }
+
+    refreshBtn.addEventListener('click', refreshAll);
+    refreshAll();
+  </script>
+</body>
+</html>
